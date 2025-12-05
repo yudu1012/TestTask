@@ -1,0 +1,47 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: apppass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U appuser -d appdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  auth-api:
+    build: ./auth-api
+    container_name: auth-api
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/appdb
+      - SPRING_DATASOURCE_USERNAME=appuser
+      - SPRING_DATASOURCE_PASSWORD=apppass
+      - JWT_SECRET=verysecretjwtkey12345678901234567890abcdef
+      - INTERNAL_TOKEN=supersecret-internal-token-2025
+      - DATA_API_URL=http://data-api:8081
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  data-api:
+    build: ./data-api
+    container_name: data-api
+    environment:
+      - INTERNAL_TOKEN=supersecret-internal-token-2025
+    ports:
+      - "8081:8081"
+
+volumes:
+  postgres_data:
